@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Card Studio 3D</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:rgba(14,14,18,.96);--bd:rgba(255,255,255,.07);--t1:rgba(255,255,255,.92);
+  --t2:rgba(255,255,255,.38);--inp:rgba(255,255,255,.05);--inpbd:rgba(255,255,255,.1);
+  --act:rgba(255,255,255,.12);--r:10px;
+}
+body{font-family:'Outfit',sans-serif;height:100vh;width:100vw;overflow:hidden;color:var(--t1)}
+#c{position:fixed;inset:0;cursor:grab;z-index:0}
+#c:active{cursor:grabbing}
+
+/* panels */
+.panel{
+  position:fixed;background:var(--bg);border:1px solid var(--bd);border-radius:16px;
+  padding:14px;width:196px;backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);
+  box-shadow:0 28px 80px rgba(0,0,0,.75),0 1px 0 rgba(255,255,255,.05) inset;
+  max-height:calc(100vh - 56px);overflow-y:auto;overflow-x:hidden;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.07) transparent;z-index:10;
+}
+.panel::-webkit-scrollbar{width:2px}
+.panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px}
+.panel-left{top:28px;left:28px}
+.panel-right{top:28px;right:28px}
+
+/* type */
+.logo{display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:700;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--t2);margin-bottom:14px}
+.lm{width:15px;height:15px;border-radius:4px;background:linear-gradient(135deg,#e8e8e8,#999);flex-shrink:0}
+.lbl{font-size:9.5px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--t2);margin-bottom:7px}
+.sec{margin-bottom:12px}
+.div{height:1px;background:var(--bd);margin:10px 0}
+
+/* upload */
+input[type=file]{display:none}
+.upl{display:flex;align-items:center;gap:6px;width:100%;padding:7px 9px;
+  border:1px dashed rgba(255,255,255,.14);border-radius:var(--r);background:transparent;
+  font-family:'Outfit',sans-serif;font-size:12px;color:var(--t2);cursor:pointer;
+  transition:all .2s;margin-bottom:4px;text-align:left}
+.upl:hover{border-color:rgba(255,255,255,.32);color:var(--t1);background:var(--inp)}
+.upl.done{border-style:solid;border-color:rgba(255,255,255,.2);color:var(--t1);background:rgba(255,255,255,.05)}
+.tw{position:relative;margin-bottom:5px;display:none}
+.tw.show{display:block}
+.th{width:100%;height:44px;object-fit:cover;border-radius:7px;border:1px solid var(--inpbd);display:block}
+.tc{position:absolute;top:3px;right:3px;width:17px;height:17px;background:rgba(0,0,0,.65);
+  border:none;border-radius:50%;cursor:pointer;font-size:9px;color:#fff;
+  display:flex;align-items:center;justify-content:center}
+.tc:hover{background:rgba(210,50,50,.8)}
+
+/* rotation buttons */
+.rot-row{display:flex;gap:3px;margin-bottom:4px}
+.rb{flex:1;padding:5px 0;border:1px solid var(--inpbd);border-radius:7px;
+  background:transparent;font-size:10.5px;color:var(--t2);cursor:pointer;
+  transition:all .15s;text-align:center;font-family:'JetBrains Mono',monospace}
+.rb:hover{border-color:rgba(255,255,255,.22);color:var(--t1);background:var(--inp)}
+.rb.on{background:var(--act);border-color:rgba(255,255,255,.22);color:var(--t1)}
+
+/* scale row: slider + fit buttons */
+.sc-wrap{display:flex;flex-direction:column;gap:4px;margin-bottom:2px}
+.sc-row{display:flex;align-items:center;gap:6px}
+.sc-lb{font-size:11px;color:var(--t2);white-space:nowrap;min-width:36px}
+.sc-vl{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2);
+  white-space:nowrap;min-width:34px;text-align:right}
+.fit-row{display:flex;gap:3px}
+.fit-btn{flex:1;padding:5px 4px;border:1px solid var(--inpbd);border-radius:7px;
+  background:transparent;font-family:'Outfit',sans-serif;font-size:10.5px;
+  color:var(--t2);cursor:pointer;transition:all .15s;text-align:center}
+.fit-btn:hover{border-color:rgba(255,255,255,.22);color:var(--t1);background:var(--inp)}
+
+/* finish */
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.fb{padding:7px 4px;border:1px solid var(--inpbd);border-radius:8px;
+  background:transparent;font-family:'Outfit',sans-serif;font-size:11.5px;
+  color:var(--t2);cursor:pointer;transition:all .15s;text-align:center}
+.fb:hover{border-color:rgba(255,255,255,.2);color:var(--t1);background:var(--inp)}
+.fb.on{background:var(--act);border-color:rgba(255,255,255,.22);color:var(--t1)}
+
+/* color row */
+.cr{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.sw{width:30px;height:30px;border-radius:8px;border:1px solid var(--inpbd);
+  cursor:pointer;flex-shrink:0;position:relative;overflow:hidden}
+.sw input[type=color]{position:absolute;inset:-6px;width:calc(100%+12px);height:calc(100%+12px);opacity:0;cursor:pointer}
+.hx{flex:1;padding:7px 8px;background:var(--inp);border:1px solid var(--inpbd);
+  border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:11px;
+  color:var(--t1);outline:none;transition:border-color .2s;text-transform:uppercase}
+.hx:focus{border-color:rgba(255,255,255,.26)}
+
+/* generic slider row */
+.sl-row{display:flex;align-items:center;gap:8px}
+.sl-lb{font-size:11px;color:var(--t2);white-space:nowrap;min-width:48px}
+.sl-vl{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2);
+  white-space:nowrap;min-width:36px;text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:3px;
+  background:rgba(255,255,255,.11);border-radius:3px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;
+  border-radius:50%;background:#ddd;cursor:pointer;box-shadow:0 0 0 2px rgba(255,255,255,.1)}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#ddd;cursor:pointer;border:none}
+
+/* background swatches */
+.bg-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:2px}
+.bs{width:27px;height:27px;border-radius:7px;border:1.5px solid transparent;cursor:pointer;transition:all .15s;flex-shrink:0}
+.bs:hover{transform:scale(1.1)}
+.bs.on{border-color:rgba(255,255,255,.7)}
+
+/* lights */
+.ll{display:flex;flex-direction:column;gap:2px}
+.lb{padding:7px 8px;border:none;border-radius:8px;background:transparent;
+  font-family:'Outfit',sans-serif;font-size:12.5px;color:var(--t2);cursor:pointer;transition:all .15s;text-align:left}
+.lb:hover{background:var(--inp);color:var(--t1)}
+.lb.on{background:var(--act);color:var(--t1)}
+
+/* MULTI */
+.multi-count{display:flex;align-items:center;gap:0;margin-bottom:8px}
+.mc-btn{width:28px;height:28px;border:1px solid var(--inpbd);border-radius:7px;
+  background:transparent;color:var(--t1);font-size:15px;cursor:pointer;
+  transition:all .15s;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mc-btn:hover{background:var(--act)}
+.mc-val{flex:1;text-align:center;font-family:'JetBrains Mono',monospace;font-size:14px;
+  font-weight:600;color:var(--t1)}
+.mode-row{display:flex;gap:4px;margin-bottom:8px}
+.mb{flex:1;padding:6px 0;border:1px solid var(--inpbd);border-radius:8px;
+  background:transparent;font-family:'Outfit',sans-serif;font-size:11px;font-weight:600;
+  letter-spacing:.06em;text-transform:uppercase;color:var(--t2);cursor:pointer;transition:all .15s}
+.mb:hover{color:var(--t1);background:var(--inp)}
+.mb.on{background:var(--act);border-color:rgba(255,255,255,.22);color:var(--t1)}
+.multi-sliders{display:flex;flex-direction:column;gap:5px}
+.ms-row{display:flex;align-items:center;gap:6px}
+.ms-lb{font-size:9.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--t2);min-width:54px;flex-shrink:0}
+.ms-vl{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2);
+  min-width:36px;text-align:right;flex-shrink:0}
+
+/* texture */
+.tex-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:8px}
+.txb{padding:6px 4px;border:1px solid var(--inpbd);border-radius:8px;
+  background:transparent;font-family:'Outfit',sans-serif;font-size:10.5px;
+  color:var(--t2);cursor:pointer;transition:all .15s;text-align:center;
+  display:flex;align-items:center;justify-content:center;gap:3px}
+.txb:hover{border-color:rgba(255,255,255,.2);color:var(--t1);background:var(--inp)}
+.txb.on{background:var(--act);border-color:rgba(255,255,255,.22);color:var(--t1)}
+.txb .ti{font-size:12px}
+/* toggle */
+.tog{padding:4px 10px;border:1px solid var(--inpbd);border-radius:20px;
+  background:transparent;font-family:'Outfit',sans-serif;font-size:10px;font-weight:600;
+  letter-spacing:.07em;color:var(--t2);cursor:pointer;transition:all .2s;white-space:nowrap}
+.tog.on{background:rgba(80,210,110,.12);border-color:rgba(80,210,110,.4);color:rgba(140,255,160,.92)}
+.sec-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.sec-hd .lbl{margin:0}
+.tx-row{display:flex;align-items:center;gap:6px}
+.tx-lb{font-size:11px;color:var(--t2);white-space:nowrap;min-width:52px}
+.tx-num{width:58px;padding:5px 6px;background:var(--inp);border:1px solid var(--inpbd);
+  border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:11px;
+  color:var(--t1);outline:none;text-align:right;
+  -moz-appearance:textfield;transition:border-color .2s}
+.tx-num::-webkit-outer-spin-button,.tx-num::-webkit-inner-spin-button{-webkit-appearance:none}
+.tx-num:focus{border-color:rgba(255,255,255,.28)}
+.tx-num:disabled{opacity:.3;cursor:not-allowed}
+/* lock button */
+.lock-btn{width:100%;padding:7px;border:1px solid var(--inpbd);border-radius:8px;
+  background:transparent;font-family:'Outfit',sans-serif;font-size:11.5px;
+  color:var(--t2);cursor:pointer;transition:all .15s;text-align:center;margin-top:4px}
+.lock-btn:hover{border-color:rgba(255,255,255,.22);color:var(--t1);background:var(--inp)}
+.lock-btn.locked{background:rgba(100,200,100,.1);border-color:rgba(100,220,100,.3);color:rgba(160,240,160,.9)}
+/* export */
+.exp-row{display:flex;gap:5px}
+.eb{flex:1;padding:9px 4px;border:none;border-radius:var(--r);font-family:'Outfit',sans-serif;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.eb.p{background:rgba(255,255,255,.9);color:#111}
+.eb.p:hover{background:#fff;transform:translateY(-1px)}
+.eb.s{background:rgba(255,255,255,.07);color:var(--t1);border:1px solid var(--inpbd)}
+.eb.s:hover{background:rgba(255,255,255,.11);transform:translateY(-1px)}
+
+/* bottom bar */
+.bar{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  background:rgba(10,10,14,.92);border:1px solid var(--bd);
+  backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);
+  border-radius:100px;padding:4px;display:flex;gap:2px;
+  box-shadow:0 10px 40px rgba(0,0,0,.6);z-index:10}
+.bb{padding:6px 16px;border:none;border-radius:100px;font-family:'Outfit',sans-serif;
+  font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  cursor:pointer;transition:all .2s;background:transparent;color:rgba(255,255,255,.3)}
+.bb:hover{color:rgba(255,255,255,.65)}
+.bb.on{background:rgba(255,255,255,.1);color:#fff}
+.bar-sep{width:1px;background:rgba(255,255,255,.1);margin:4px 2px;align-self:stretch}
+/* ── APP MODES ── */
+.panel{transition:opacity .25s, transform .25s;}
+.panel.hidden{opacity:0;pointer-events:none;}
+.panel-left.hidden{transform:translateX(-220px);}
+.panel-right.hidden{transform:translateX(220px);}
+
+/* edit/view mode sections */
+.edit-only{display:block;}
+.view-only{display:none;}
+.view-mode .edit-only{display:none;}
+.view-mode .view-only{display:block;}
+
+/* Visualizar button */
+.vis-btn{
+  width:100%;padding:11px;border:none;border-radius:var(--r);
+  background:rgba(255,255,255,.92);color:#111;
+  font-family:'Outfit',sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+  transition:all .2s;margin-top:4px;
+}
+.vis-btn:hover{background:#fff;transform:translateY(-1px);box-shadow:0 6px 20px rgba(255,255,255,.14);}
+
+/* Back to edit button */
+.back-btn{
+  display:flex;align-items:center;gap:7px;
+  width:100%;padding:9px 11px;margin-bottom:12px;
+  border:1px solid var(--inpbd);border-radius:var(--r);
+  background:rgba(255,255,255,.06);color:var(--t1);
+  font-family:'Outfit',sans-serif;font-size:12px;font-weight:500;
+  cursor:pointer;transition:all .2s;
+}
+.back-btn:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);}
+
+/* orientation pair in edit panel */
+.ori-row{display:flex;gap:5px;margin-bottom:0;}
+.ori-btn{
+  flex:1;padding:8px 0;border:1px solid var(--inpbd);border-radius:8px;
+  background:transparent;font-family:'Outfit',sans-serif;font-size:12px;
+  color:var(--t2);cursor:pointer;transition:all .15s;text-align:center;
+}
+.ori-btn:hover{border-color:rgba(255,255,255,.22);color:var(--t1);background:var(--inp);}
+.ori-btn.on{background:var(--act);border-color:rgba(255,255,255,.22);color:var(--t1);}
+
+/* edit-mode fixed card hint */
+.edit-hint{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  font-size:10.5px;color:rgba(255,255,255,.22);letter-spacing:.05em;
+  pointer-events:none;white-space:nowrap;
+}
+.hint{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);
+  font-size:10.5px;color:rgba(255,255,255,.24);letter-spacing:.05em;
+  pointer-events:none;transition:opacity .8s;white-space:nowrap}
+.hint.hide{opacity:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- ── LEFT PANEL ── -->
+<div class="panel panel-left" id="panel-left">
+  <div class="logo"><div class="lm"></div>Card Studio</div>
+
+  <!-- FRENTE -->
+  <div class="sec">
+    <div class="lbl">Frente</div>
+    <input type="file" id="fi-f" accept="image/*">
+    <button class="upl" id="btn-f" onclick="document.getElementById('fi-f').click()">&#8593;&#160;Carregar imagem</button>
+    <div class="tw" id="tw-f">
+      <img class="th" id="th-f" alt="">
+      <button class="tc" onclick="clearFace('front')">&#10005;</button>
+    </div>
+    <div class="rot-row">
+      <button class="rb on" data-face="front" data-a="0"   onclick="setRot('front',0)">0&#176;</button>
+      <button class="rb"    data-face="front" data-a="90"  onclick="setRot('front',90)">90&#176;</button>
+      <button class="rb"    data-face="front" data-a="180" onclick="setRot('front',180)">180&#176;</button>
+      <button class="rb"    data-face="front" data-a="270" onclick="setRot('front',270)">270&#176;</button>
+    </div>
+    <div class="sc-wrap">
+      <div class="sc-row">
+        <span class="sc-lb">Escala</span>
+        <input type="range" id="sl-sc-f" min="50" max="300" value="100" step="1"
+          oninput="setScale('front',+this.value)">
+        <span class="sc-vl" id="sv-sc-f">100%</span>
+      </div>
+      <div class="fit-row">
+        <button class="fit-btn" onclick="fitFace('front','w')">&#8596; Larg.</button>
+        <button class="fit-btn" onclick="fitFace('front','h')">&#8597; Alt.</button>
+        <button class="fit-btn" onclick="setScale('front',100);document.getElementById('sl-sc-f').value=100">Cover</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="div"></div>
+
+  <!-- VERSO -->
+  <div class="sec">
+    <div class="lbl">Verso</div>
+    <input type="file" id="fi-b" accept="image/*">
+    <button class="upl" id="btn-b" onclick="document.getElementById('fi-b').click()">&#8593;&#160;Carregar imagem</button>
+    <div class="tw" id="tw-b">
+      <img class="th" id="th-b" alt="">
+      <button class="tc" onclick="clearFace('back')">&#10005;</button>
+    </div>
+    <div class="rot-row">
+      <button class="rb on" data-face="back" data-a="0"   onclick="setRot('back',0)">0&#176;</button>
+      <button class="rb"    data-face="back" data-a="90"  onclick="setRot('back',90)">90&#176;</button>
+      <button class="rb"    data-face="back" data-a="180" onclick="setRot('back',180)">180&#176;</button>
+      <button class="rb"    data-face="back" data-a="270" onclick="setRot('back',270)">270&#176;</button>
+    </div>
+    <div class="sc-wrap">
+      <div class="sc-row">
+        <span class="sc-lb">Escala</span>
+        <input type="range" id="sl-sc-b" min="50" max="300" value="100" step="1"
+          oninput="setScale('back',+this.value)">
+        <span class="sc-vl" id="sv-sc-b">100%</span>
+      </div>
+      <div class="fit-row">
+        <button class="fit-btn" onclick="fitFace('back','w')">&#8596; Larg.</button>
+        <button class="fit-btn" onclick="fitFace('back','h')">&#8597; Alt.</button>
+        <button class="fit-btn" onclick="setScale('back',100);document.getElementById('sl-sc-b').value=100">Cover</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="div"></div>
+
+  <!-- ACABAMENTO -->
+  <div class="sec">
+    <div class="lbl">Acabamento</div>
+    <div class="fg">
+      <button class="fb"    data-f="matte"  onclick="setFinish('matte')">Matte</button>
+      <button class="fb"    data-f="satin"  onclick="setFinish('satin')">Satin</button>
+      <button class="fb on" data-f="metal"  onclick="setFinish('metal')">Metal</button>
+      <button class="fb"    data-f="glossy" onclick="setFinish('glossy')">Glossy</button>
+      <button class="fb"    data-f="chrome" onclick="setFinish('chrome')">Chrome</button>
+      <button class="fb"    data-f="gold"   onclick="setFinish('gold')">Gold</button>
+      <button class="fb"    data-f="holo"   onclick="setFinish('holo')">Hol&#244;</button>
+    </div>
+  </div>
+
+  <div class="div"></div>
+
+  <!-- TEXTURA -->
+  <div class="sec">
+    <div class="lbl">Textura</div>
+    <div class="tex-grid">
+      <button class="txb on" data-tx="none"    onclick="setTexture('none')"><span class="ti">&#9744;</span>Nenhuma</button>
+      <button class="txb"    data-tx="grain"   onclick="setTexture('grain')"><span class="ti">&#10024;</span>Gr&#227;o</button>
+      <button class="txb"    data-tx="noise"   onclick="setTexture('noise')"><span class="ti">&#8901;</span>Noise</button>
+      <button class="txb"    data-tx="fabric"  onclick="setTexture('fabric')"><span class="ti">&#9635;</span>Tecido</button>
+      <button class="txb"    data-tx="leather" onclick="setTexture('leather')"><span class="ti">&#9684;</span>Couro</button>
+    </div>
+    <div class="tx-row">
+      <span class="tx-lb">Intensidade</span>
+      <input type="number" class="tx-num" id="tx-num" min="0" max="3" step="0.001" value="0.600"
+        style="flex:1;width:auto"
+        oninput="syncTexSlider(+this.value)">
+    </div>
+  </div>
+
+  <div class="div"></div>
+
+  <!-- CHIP EMV -->
+  <div class="sec">
+    <div class="sec-hd">
+      <div class="lbl">Chip EMV</div>
+      <button class="tog" id="chip-tog" onclick="toggleChip()">Desligado</button>
+    </div>
+    <input type="file" id="fi-chip" accept="image/png,image/jpeg,image/webp">
+    <button class="upl" id="btn-chip" onclick="document.getElementById('fi-chip').click()">&#8593;&#160;Carregar chip (PNG)</button>
+    <div class="tw" id="tw-chip">
+      <img class="th" id="th-chip" alt="">
+      <button class="tc" onclick="clearChip()">&#10005;</button>
+    </div>
+    <!-- Rotation -->
+    <div class="rot-row" style="margin-bottom:6px">
+      <button class="rb on" data-cr="0"   onclick="setChipRot(0)">0&#176;</button>
+      <button class="rb"    data-cr="90"  onclick="setChipRot(90)">90&#176;</button>
+      <button class="rb"    data-cr="180" onclick="setChipRot(180)">180&#176;</button>
+      <button class="rb"    data-cr="270" onclick="setChipRot(270)">270&#176;</button>
+    </div>
+    <!-- Pos X -->
+    <div class="tx-row" style="margin-bottom:5px">
+      <span class="tx-lb">Pos X</span>
+      <input type="number" class="tx-num" id="chip-x"
+        min="-0.500" max="0.500" step="0.001" value="-0.172"
+        style="flex:1;width:auto" oninput="setChipPos('x',+this.value)">
+    </div>
+    <!-- Pos Y -->
+    <div class="tx-row" style="margin-bottom:5px">
+      <span class="tx-lb">Pos Y</span>
+      <input type="number" class="tx-num" id="chip-y"
+        min="-0.500" max="0.500" step="0.001" value="0.100"
+        style="flex:1;width:auto" oninput="setChipPos('y',+this.value)">
+    </div>
+    <!-- Scale proporcional -->
+    <div class="sl-row" style="margin-bottom:6px">
+      <span class="sl-lb">Escala</span>
+      <input type="range" id="chip-sc" min="10" max="300" value="100" step="1"
+        oninput="setChipScaleUniform(+this.value)">
+      <span class="sl-vl" id="chip-sc-val">100%</span>
+    </div>
+    <!-- Lock -->
+    <button class="lock-btn" id="chip-lock" onclick="lockChip()">
+      &#128275; Fixar posi&#231;&#227;o
+    </button>
+  </div>
+</div>
+<div class="panel panel-right" id="panel-right">
+
+  <!-- ══ EDIT-ONLY SECTIONS ══ -->
+  <div class="edit-only">
+
+    <!-- BORDA -->
+    <div class="sec">
+      <div class="lbl">Cor da borda</div>
+      <div class="cr">
+        <div class="sw" id="sw-e" style="background:#1c1c22"><input type="color" id="cp-e" value="#1c1c22"></div>
+        <input type="text" class="hx" id="hx-e" value="#1C1C22" maxlength="7">
+      </div>
+      <div class="sl-row">
+        <span class="sl-lb">Espessura</span>
+        <input type="range" id="sl-d" min="1" max="30" value="8" step="1">
+        <span class="sl-vl" id="sv-d">0.86mm</span>
+      </div>
+    </div>
+
+    <div class="div"></div>
+
+    <!-- FUNDO -->
+    <div class="sec">
+      <div class="lbl">Fundo</div>
+      <div class="bg-row">
+        <div class="bs on" data-bg="0" title="Dark Studio"
+          style="background:radial-gradient(ellipse at 50% 30%,#2e2e38,#0d0d14)" onclick="setBg(0)"></div>
+        <div class="bs" data-bg="1" title="Pedestal Claro"
+          style="background:radial-gradient(ellipse at 50% 60%,#e8eaf0,#bcc0cc)" onclick="setBg(1)"></div>
+        <div class="bs" data-bg="2" title="Aurora"
+          style="background:linear-gradient(135deg,#c8d4f0 0%,#e0c8f0 40%,#f0d8e8 70%,#d8e8f8 100%)" onclick="setBg(2)"></div>
+        <div class="bs" data-bg="3" title="Noite Profunda"
+          style="background:radial-gradient(ellipse at 40% 40%,#1a1a36,#050510)" onclick="setBg(3)"></div>
+        <div class="bs" data-bg="4" title="&#194;mbar"
+          style="background:radial-gradient(ellipse at 50% 30%,#ffe0a0,#c87820)" onclick="setBg(4)"></div>
+        <div class="bs" data-bg="5" title="Vapor"
+          style="background:linear-gradient(160deg,#ff6010 0%,#ff9020 50%,#cc4000 100%)" onclick="setBg(5)"></div>
+      </div>
+      <!-- Gradiente personalizado -->
+      <div class="lbl" style="margin-top:8px;margin-bottom:6px">Gradiente personalizado</div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px">
+        <div class="sw" id="sw-g1" style="background:#0044cc">
+          <input type="color" id="cp-g1" value="#0044cc">
+        </div>
+        <input type="text" class="hx" id="hx-g1" value="#0044CC" maxlength="7" style="flex:1">
+        <div class="sw" id="sw-g2" style="background:#cc2200">
+          <input type="color" id="cp-g2" value="#cc2200">
+        </div>
+        <input type="text" class="hx" id="hx-g2" value="#CC2200" maxlength="7" style="flex:1">
+      </div>
+      <div class="mode-row" style="margin-bottom:0">
+        <button class="mb on" id="gd-h" onclick="setGradDir('h')">&#8596; H</button>
+        <button class="mb"    id="gd-v" onclick="setGradDir('v')">&#8597; V</button>
+        <button class="mb"    id="gd-d" onclick="setGradDir('d')">&#8601; Diag</button>
+        <button class="mb"    id="gd-r" onclick="setGradDir('r')">&#9711; Radial</button>
+      </div>
+      <input type="color" id="cp-bg" style="display:none" value="#1e1e24">
+    </div>
+
+    <div class="div"></div>
+
+    <!-- ILUMINAÇÃO -->
+    <div class="sec">
+      <div class="lbl">Ilumina&#231;&#227;o</div>
+      <div class="ll">
+        <button class="lb on" data-l="natural"  onclick="setLight('natural')">Natural</button>
+        <button class="lb"    data-l="studio"   onclick="setLight('studio')">Studio</button>
+        <button class="lb"    data-l="dramatic" onclick="setLight('dramatic')">Dram&#225;tico</button>
+        <button class="lb"    data-l="soft"     onclick="setLight('soft')">Suave</button>
+        <button class="lb"    data-l="amber"    onclick="setLight('amber')">&#194;mbar</button>
+      </div>
+    </div>
+
+    <div class="div"></div>
+
+    <button class="vis-btn" onclick="enterViewMode()">Visualizar &#8594;</button>
+
+  </div><!-- /edit-only -->
+
+  <!-- ══ VIEW-ONLY SECTIONS ══ -->
+  <div class="view-only">
+
+    <button class="back-btn" onclick="enterEditMode()">&#8592; Voltar ao editor</button>
+
+    <!-- MULTI -->
+    <div class="sec">
+      <div class="lbl">Multi</div>
+      <div class="multi-count">
+        <button class="mc-btn" onclick="changeCount(-1)">&#8722;</button>
+        <div class="mc-val" id="mc-val">1</div>
+        <button class="mc-btn" onclick="changeCount(1)">&#43;</button>
+      </div>
+      <div class="mode-row">
+        <button class="mb on" id="mb-line" onclick="setMultiMode('line')">Line</button>
+        <button class="mb"    id="mb-ring" onclick="setMultiMode('ring')">Ring</button>
+      </div>
+      <div class="multi-sliders">
+        <div class="ms-row">
+          <span class="ms-lb">X Offset</span>
+          <input type="range" id="ms-x" min="-200" max="200" value="50" step="1" oninput="onMultiSlider('xOff',+this.value/100)">
+          <span class="ms-vl" id="mv-x">0,50</span>
+        </div>
+        <div class="ms-row">
+          <span class="ms-lb">Y Offset</span>
+          <input type="range" id="ms-y" min="-200" max="200" value="15" step="1" oninput="onMultiSlider('yOff',+this.value/100)">
+          <span class="ms-vl" id="mv-y">0,15</span>
+        </div>
+        <div class="ms-row">
+          <span class="ms-lb">Z Offset</span>
+          <input type="range" id="ms-z" min="-200" max="200" value="100" step="1" oninput="onMultiSlider('zOff',+this.value/100)">
+          <span class="ms-vl" id="mv-z">1,00</span>
+        </div>
+        <div class="ms-row">
+          <span class="ms-lb">Rot X</span>
+          <input type="range" id="ms-rx" min="-30" max="30" value="-4" step="1" oninput="onMultiSlider('rotX',+this.value)">
+          <span class="ms-vl" id="mv-rx">-4</span>
+        </div>
+        <div class="ms-row">
+          <span class="ms-lb">Rot Y</span>
+          <input type="range" id="ms-ry" min="-30" max="30" value="-7" step="1" oninput="onMultiSlider('rotY',+this.value)">
+          <span class="ms-vl" id="mv-ry">-7</span>
+        </div>
+        <div class="ms-row">
+          <span class="ms-lb">Rot Z</span>
+          <input type="range" id="ms-rz" min="-30" max="30" value="-2" step="1" oninput="onMultiSlider('rotZ',+this.value)">
+          <span class="ms-vl" id="mv-rz">-2</span>
+        </div>
+        <div class="ms-row">
+          <span class="ms-lb">Z Depth</span>
+          <input type="range" id="ms-zd" min="1" max="200" value="50" step="1" oninput="onMultiSlider('zDepth',+this.value/100)">
+          <span class="ms-vl" id="mv-zd">0,50</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="div"></div>
+
+    <!-- EXPORTAR -->
+    <div class="sec">
+      <div class="lbl">Exportar</div>
+      <div class="exp-row">
+        <button class="eb p" onclick="exportPNG(1)">PNG</button>
+        <button class="eb s" onclick="exportPNG(4)">4K PNG</button>
+      </div>
+    </div>
+
+  </div><!-- /view-only -->
+
+</div>
+
+<!-- BOTTOM BAR — view mode only, hidden by default -->
+<div class="bar" id="bottom-bar" style="display:none">
+  <button class="bb on" id="bb-orbit" onclick="setMode('orbit')">Orbitar</button>
+  <button class="bb"    id="bb-auto"  onclick="setMode('auto')">Auto</button>
+  <button class="bb"                  onclick="flipCard()">Virar &#8635;</button>
+  <div class="bar-sep"></div>
+  <button class="bb" id="bb-rot45" onclick="rotateView45()" title="Girar 45°" style="padding:6px 14px;display:flex;align-items:center;justify-content:center;gap:7px;">
+    <span style="font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;">Girar objeto</span>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 8a9 9 0 0 0-16.5 3"/>
+      <polyline points="20 2 20 8 14 8"/>
+      <path d="M4 16a9 9 0 0 0 16.5-3"/>
+      <polyline points="4 22 4 16 10 16"/>
+    </svg>
+  </button>
+</div>
+<div class="edit-hint" id="edit-hint">Modo edi&#231;&#227;o &#183; Configure o cart&#227;o e clique em Visualizar</div>
+<div class="hint" id="hint">Arraste para rotacionar &#183; Scroll para zoom</div>
+
+<script>
+'use strict';
+const DEG = Math.PI/180;
+
+// ── APP MODE ──
+let appMode = 'edit'; // 'edit' | 'view'
+
+function enterViewMode(){
+  appMode = 'view';
+  document.body.classList.add('view-mode');
+  document.getElementById('panel-left').classList.add('hidden');
+  document.getElementById('bottom-bar').style.display = 'flex';
+  document.getElementById('edit-hint').style.display = 'none';
+  document.getElementById('hint').classList.remove('hide');
+  tViewRoll=0;
+  setTimeout(()=>document.getElementById('hint').classList.add('hide'),4000);
+}
+
+function enterEditMode(){
+  appMode = 'edit';
+  document.body.classList.remove('view-mode');
+  document.getElementById('panel-left').classList.remove('hidden');
+  document.getElementById('bottom-bar').style.display = 'none';
+  document.getElementById('edit-hint').style.display = 'block';
+  // Reset roll and restore vertical geometry
+  tViewRoll=0; curViewRoll=0;
+  setOrientation('v');
+  tY=-0.28; tX=0.1;
+  setMode('orbit');
+}
+
+function rotateView45(){
+  tViewRoll += Math.PI/4; // +45° per click (clockwise)
+}
+
+let viewOrientation = 'v';
+let tViewRoll = 0;
+let curViewRoll = 0;
+
+// ── RENDERER ──
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+renderer.setClearColor(0,0);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30,innerWidth/innerHeight,0.01,200);
+camera.position.set(0,0.06,5.0);
+
+// ── ENV MAP (high-quality studio IBL) ──
+function buildEnvMap(preset){
+  preset=preset||'studio';
+  const W=2048,H=1024,cv=document.createElement('canvas');
+  cv.width=W; cv.height=H;
+  const ctx=cv.getContext('2d');
+
+  const configs={
+    studio:{
+      base:'#080810',
+      spots:[
+        [W*.5,  H*.02, W*.55, 'rgba(255,252,248,1.0)', 0.4],
+        [W*.5,  H*.5,  W*.12, 'rgba(255,255,255,0.55)', 0],
+        [0,     H*.38, W*.32, 'rgba(140,185,255,0.85)', 0],
+        [W,     H*.38, W*.32, 'rgba(255,215,155,0.70)', 0],
+        [W*.5,  H*.96, W*.38, 'rgba(180,150,100,0.30)', 0],
+        [W*.25, H*.22, W*.08, 'rgba(255,255,255,0.90)', 0],
+      ]
+    },
+    nubank:{
+      base:'#c8d4e8',
+      spots:[
+        [W*.5,  H*.1,  W*.6,  'rgba(255,255,255,0.95)', 0.3],
+        [W*.15, H*.5,  W*.35, 'rgba(200,220,255,0.80)', 0],
+        [W*.85, H*.5,  W*.35, 'rgba(255,200,240,0.70)', 0],
+        [W*.5,  H*.95, W*.4,  'rgba(210,200,255,0.45)', 0],
+        [W*.5,  H*.5,  W*.1,  'rgba(255,255,255,0.40)', 0],
+      ]
+    },
+    dramatic:{
+      base:'#020204',
+      spots:[
+        [W*.72, H*.08, W*.28, 'rgba(255,248,235,1.0)', 0.5],
+        [W*.05, H*.5,  W*.18, 'rgba(80,120,255,0.65)', 0],
+        [W*.95, H*.6,  W*.15, 'rgba(255,100,50,0.45)', 0],
+        [W*.5,  H*.98, W*.2,  'rgba(100,80,60,0.30)', 0],
+      ]
+    },
+    warm:{
+      base:'#1a1008',
+      spots:[
+        [W*.5,  H*.05, W*.5,  'rgba(255,220,140,1.0)', 0.4],
+        [W*.1,  H*.45, W*.28, 'rgba(255,160,60,0.70)', 0],
+        [W*.9,  H*.45, W*.28, 'rgba(200,120,40,0.55)', 0],
+        [W*.5,  H*.95, W*.35, 'rgba(150,90,40,0.35)', 0],
+        [W*.35, H*.18, W*.07, 'rgba(255,240,200,0.85)', 0],
+      ]
+    },
+    soft:{
+      base:'#18181e',
+      spots:[
+        [W*.5,  0,     W*.7,  'rgba(240,245,255,0.85)', 0.5],
+        [0,     H*.5,  W*.4,  'rgba(180,200,255,0.60)', 0],
+        [W,     H*.5,  W*.4,  'rgba(255,210,200,0.55)', 0],
+        [W*.5,  H,     W*.5,  'rgba(160,160,200,0.35)', 0],
+        [W*.5,  H*.5,  W*.2,  'rgba(255,255,255,0.25)', 0],
+      ]
+    }
+  };
+
+  const cfg=configs[preset]||configs.studio;
+  ctx.fillStyle=cfg.base; ctx.fillRect(0,0,W,H);
+
+  cfg.spots.forEach(([cx,cy,r,c,inner])=>{
+    const g=ctx.createRadialGradient(cx,cy,r*(inner||0),cx,cy,r);
+    g.addColorStop(0,c); g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  });
+
+  const tex=new THREE.CanvasTexture(cv);
+  tex.mapping=THREE.EquirectangularReflectionMapping;
+  tex.encoding=THREE.sRGBEncoding;
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const rt=pmrem.fromEquirectangular(tex);
+  tex.dispose(); pmrem.dispose();
+  return rt.texture;
+}
+scene.environment = buildEnvMap('studio');
+
+// ── LIGHTS ──
+const aLight=new THREE.AmbientLight(0xffffff,0.3);
+const kLight=new THREE.DirectionalLight(0xffffff,1.2);
+const fLight=new THREE.DirectionalLight(0xddeeff,0.5);
+const rLight=new THREE.PointLight(0xffffff,0.8,30);
+const bLight=new THREE.PointLight(0x4466ff,0.2,20);
+kLight.position.set(3,5,3); kLight.castShadow=true;
+kLight.shadow.mapSize.set(2048,2048); kLight.shadow.bias=-0.001; kLight.shadow.normalBias=0.02;
+// Large frustum to cover full multi-card arrangement
+kLight.shadow.camera.left=-18; kLight.shadow.camera.right=18;
+kLight.shadow.camera.top=18;   kLight.shadow.camera.bottom=-18;
+kLight.shadow.camera.near=0.1; kLight.shadow.camera.far=60;
+kLight.shadow.camera.updateProjectionMatrix();
+fLight.position.set(-2,-1,4); rLight.position.set(0,0,-4); bLight.position.set(-3,3,-2);
+scene.add(aLight,kLight,fLight,rLight,bLight);
+
+// ── CARD DIMENSIONS ──
+let CUR_W=1.586, CUR_H=1.0, curShape=null, curD=0.016;
+
+function roundedRect(w,h,r){
+  const s=new THREE.Shape();
+  s.moveTo(-w/2+r,-h/2); s.lineTo(w/2-r,-h/2); s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);
+  s.lineTo(w/2,h/2-r);   s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);
+  s.lineTo(-w/2+r,h/2);  s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);
+  s.lineTo(-w/2,-h/2+r); s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
+  return s;
+}
+curShape = roundedRect(CUR_W,CUR_H,0.068);
+
+// ── GEOMETRY BUILDERS ──
+function buildEdgeGeo(shape,D){
+  const raw=shape.getPoints(280);
+  const pts=(raw[0].distanceTo(raw[raw.length-1])<1e-4)?raw.slice(0,-1):raw;
+  const n=pts.length;
+  const snx=[],sny=[];
+  for(let i=0;i<n;i++){
+    const a=pts[i],b=pts[(i+1)%n],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+    snx.push(dy/len); sny.push(-dx/len);
+  }
+  const vnx=[],vny=[];
+  for(let i=0;i<n;i++){
+    const p=(i-1+n)%n,nx=(snx[p]+snx[i])*.5,ny=(sny[p]+sny[i])*.5,l=Math.hypot(nx,ny)||1;
+    vnx.push(nx/l); vny.push(ny/l);
+  }
+  const lens=[]; let tot=0;
+  for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n],d=Math.hypot(b.x-a.x,b.y-a.y);lens.push(d);tot+=d;}
+  const pos=[],nor=[],uvA=[],idx=[]; let cum=0; const hz=D/2;
+  for(let i=0;i<n;i++){
+    const a=pts[i],b=pts[(i+1)%n],ni=(i+1)%n;
+    const u0=cum/tot; cum+=lens[i]; const u1=cum/tot;
+    const base=pos.length/3;
+    pos.push(a.x,a.y,-hz,b.x,b.y,-hz,b.x,b.y,hz,a.x,a.y,hz);
+    nor.push(vnx[i],vny[i],0,vnx[ni],vny[ni],0,vnx[ni],vny[ni],0,vnx[i],vny[i],0);
+    uvA.push(u0,0,u1,0,u1,1,u0,1);
+    idx.push(base,base+1,base+2,base,base+2,base+3);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('normal',  new THREE.Float32BufferAttribute(nor,3));
+  geo.setAttribute('uv',      new THREE.Float32BufferAttribute(uvA,2));
+  geo.setIndex(idx);
+  return geo;
+}
+
+function buildFaceGeo(shape,w,h){
+  const geo=new THREE.ShapeGeometry(shape,48);
+  const p=geo.attributes.position, uv=geo.attributes.uv;
+  const BLEED=1.004;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i);
+    uv.setXY(i,(x+w/2)/w,(y+h/2)/h);
+    p.setXY(i,x*BLEED,y*BLEED);
+  }
+  uv.needsUpdate=true; p.needsUpdate=true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// ── SHARED GEOMETRIES (all card instances reuse these) ──
+let sharedEdgeGeo=null, sharedFaceGeo=null;
+
+function rebuildSharedGeos(){
+  if(sharedEdgeGeo) sharedEdgeGeo.dispose();
+  if(sharedFaceGeo) sharedFaceGeo.dispose();
+  sharedEdgeGeo = buildEdgeGeo(curShape,curD);
+  sharedFaceGeo = buildFaceGeo(curShape,CUR_W,CUR_H);
+}
+
+// ── CHIP PRE-DECLARATIONS (must be before fullRebuild) ──
+const CHIP_W=0.222, CHIP_H=0.148, CHIP_R=0.013;
+// x/y normalized -0.5…+0.5 relative to card face; scaleX/scaleY independent
+const chipState = {x:-0.172, y:0.100, scaleX:1.0, scaleY:1.0, rotation:0, locked:false};
+let chipVisible=false, chipImg=null;
+let sharedChipBodyGeo=null, sharedChipFaceGeo=null;
+
+// ── MATERIALS (MeshPhysicalMaterial for clearcoat + better reflections) ──
+const frontMat=new THREE.MeshPhysicalMaterial({color:0x111114,metalness:.92,roughness:.18,clearcoat:.3,clearcoatRoughness:.1,envMapIntensity:2.0});
+const backMat =new THREE.MeshPhysicalMaterial({color:0x111114,metalness:.92,roughness:.18,clearcoat:.3,clearcoatRoughness:.1,envMapIntensity:2.0});
+const edgeMat =new THREE.MeshPhysicalMaterial({color:0x1c1c22,metalness:.98,roughness:.04,clearcoat:.9,clearcoatRoughness:.02,envMapIntensity:3.5});
+
+// ── PIVOT (what user rotates) ──
+const pivotGroup = new THREE.Group();
+scene.add(pivotGroup);
+pivotGroup.rotation.y = -0.28;
+pivotGroup.rotation.x =  0.1;
+
+let cardInstances = []; // array of THREE.Group, each a card
+
+// ── MULTI PARAMS ──
+const MP = {count:1, mode:'line', xOff:.5, yOff:.15, zOff:1.0, rotX:-4, rotY:-7, rotZ:-2, zDepth:.5};
+
+function positionCardInst(g, i, n){
+  if(MP.mode==='line'){
+    const c=(n-1)/2, t=i-c;
+    g.position.set(t*MP.xOff, t*MP.yOff, t*MP.zOff*MP.zDepth);
+    g.rotation.set(t*MP.rotX*DEG, t*MP.rotY*DEG, t*MP.rotZ*DEG);
+  } else { // ring
+    const angle=(i/n)*Math.PI*2;
+    const radius=Math.max(n*0.2*MP.zDepth, 0.5);
+    g.position.set(Math.cos(angle)*radius, Math.sin(angle)*radius*0.15, Math.sin(angle)*radius*0.5);
+    g.rotation.set(MP.rotX*DEG, -angle+Math.PI+MP.rotY*DEG, MP.rotZ*DEG);
+  }
+}
+
+function rebuildInstances(){
+  cardInstances.forEach(g=>pivotGroup.remove(g));
+  cardInstances=[];
+  const n=MP.count;
+  for(let i=0;i<n;i++){
+    const g=new THREE.Group();
+    const eM=new THREE.Mesh(sharedEdgeGeo,edgeMat);
+    const fM=new THREE.Mesh(sharedFaceGeo,frontMat);
+    const bM=new THREE.Mesh(sharedFaceGeo,backMat);
+    fM.position.z= curD/2+.0006;
+    bM.position.z=-(curD/2+.0006);
+    bM.rotation.y=Math.PI;
+    [eM,fM,bM].forEach(m=>{m.castShadow=true; m.receiveShadow=true; g.add(m);});
+    // ── CHIP ── flush/embedded — normalized x/y × card dims keeps position on H↔V switch
+    if(chipVisible){
+      const wx=chipState.x*CUR_W;
+      const wy=chipState.y*CUR_H;
+      const cfM=new THREE.Mesh(sharedChipFaceGeo,chipFaceMat);
+      cfM.position.set(wx, wy, curD/2+0.002); // above face — avoids z-fighting
+      cfM.castShadow=true; cfM.receiveShadow=true;
+      g.add(cfM);
+    }
+    positionCardInst(g,i,n);
+    pivotGroup.add(g);
+    cardInstances.push(g);
+  }
+}
+
+function fullRebuild(D){
+  curD=D;
+  rebuildSharedGeos();
+  buildChipGeos();
+  if(chipImg){
+    const tex=buildChipTex(chipImg);
+    if(chipFaceMat.map) chipFaceMat.map.dispose();
+    chipFaceMat.map=tex; chipFaceMat.needsUpdate=true;
+  }
+  rebuildInstances();
+}
+fullRebuild(curD);
+
+// Shadow catcher — two layers: sharp contact + soft halo
+const spSharp=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({opacity:.55, depthWrite:false}));
+spSharp.rotation.x=-Math.PI/2; spSharp.position.y=-0.82; spSharp.receiveShadow=true; scene.add(spSharp);
+const spHalo=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({opacity:.18, depthWrite:false}));
+spHalo.rotation.x=-Math.PI/2; spHalo.position.y=-0.83; spHalo.receiveShadow=true; scene.add(spHalo);
+
+// ── TEXTURE ──
+function buildTexture(img,angleDeg,scale){
+  scale=scale||1.0;
+  const ratio=CUR_W/CUR_H;
+  const TX_W=ratio>=1?1024:Math.round(1024*ratio);
+  const TX_H=ratio< 1?1024:Math.round(1024/ratio);
+  const cv=document.createElement('canvas'); cv.width=TX_W; cv.height=TX_H;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#111'; ctx.fillRect(0,0,TX_W,TX_H);
+  ctx.save();
+  ctx.translate(TX_W/2,TX_H/2);
+  ctx.rotate(angleDeg*DEG);
+  const ortho=(angleDeg===90||angleDeg===270);
+  const eW=ortho?img.height:img.width, eH=ortho?img.width:img.height;
+  const sc=Math.max(TX_W/eW,TX_H/eH)*scale;
+  ctx.drawImage(img,-img.width*sc/2,-img.height*sc/2,img.width*sc,img.height*sc);
+  ctx.restore();
+  const tex=new THREE.CanvasTexture(cv);
+  tex.encoding=THREE.sRGBEncoding;
+  tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+
+// ── FACE STATE ──
+const face={front:{img:null,angle:0,scale:1.0},back:{img:null,angle:0,scale:1.0}};
+
+function applyTex(which){
+  const f=face[which],mat=which==='front'?frontMat:backMat;
+  if(f.img){
+    if(mat.map) mat.map.dispose();
+    mat.map=buildTexture(f.img,f.angle,f.scale);
+    mat.color.set(0xffffff);
+  }else{
+    if(mat.map){mat.map.dispose();mat.map=null;}
+    mat.color.set(0x111114);
+  }
+  mat.needsUpdate=true;
+}
+
+function clearFace(which){
+  face[which]={img:null,angle:0,scale:1.0}; applyTex(which);
+  const sx=which==='front'?'f':'b';
+  document.getElementById('tw-'+sx).classList.remove('show');
+  const btn=document.getElementById('btn-'+sx);
+  btn.className='upl'; btn.innerHTML='&#8593;&#160;Carregar imagem';
+  document.querySelectorAll('[data-face="'+which+'"]').forEach(b=>b.classList.toggle('on',b.dataset.a==='0'));
+  document.getElementById('sl-sc-'+sx).value=100;
+  document.getElementById('sv-sc-'+sx).textContent='100%';
+}
+
+function setupUpload(inputId,btnId,twId,thId,which){
+  document.getElementById(inputId).addEventListener('change',e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const url=URL.createObjectURL(f), img=new Image();
+    img.onload=()=>{
+      face[which].img=img; applyTex(which);
+      const btn=document.getElementById(btnId);
+      btn.className='upl done';
+      btn.innerHTML='&#10003;&#160;'+(f.name.length>15?f.name.substring(0,13)+'...':f.name);
+      document.getElementById(thId).src=url;
+      document.getElementById(twId).classList.add('show');
+    };
+    img.src=url; e.target.value='';
+  });
+}
+setupUpload('fi-f','btn-f','tw-f','th-f','front');
+setupUpload('fi-b','btn-b','tw-b','th-b','back');
+
+function setRot(which,angle){
+  face[which].angle=angle; applyTex(which);
+  document.querySelectorAll('[data-face="'+which+'"]').forEach(b=>b.classList.toggle('on',+b.dataset.a===angle));
+}
+
+function setScale(which,pct){
+  face[which].scale=pct/100; applyTex(which);
+  const sx=which==='front'?'f':'b';
+  document.getElementById('sv-sc-'+sx).textContent=pct+'%';
+  document.getElementById('sl-sc-'+sx).value=pct;
+}
+
+// Fit buttons: compute scale% needed so image fits card by width or height
+function fitFace(which,axis){
+  const f=face[which]; if(!f.img) return;
+  const ratio=CUR_W/CUR_H;
+  const TX_W=ratio>=1?1024:Math.round(1024*ratio);
+  const TX_H=ratio< 1?1024:Math.round(1024/ratio);
+  const ortho=(f.angle===90||f.angle===270);
+  const eW=ortho?f.img.height:f.img.width;
+  const eH=ortho?f.img.width :f.img.height;
+  const coverSc=Math.max(TX_W/eW,TX_H/eH);
+  const fitSc=(axis==='w')?(TX_W/eW):(TX_H/eH);
+  const pct=Math.round(fitSc/coverSc*100);
+  const clamped=Math.max(50,Math.min(300,pct));
+  setScale(which,clamped);
+}
+
+// ── EDGE COLOR ──
+const cpE=document.getElementById('cp-e'),hxE=document.getElementById('hx-e'),swE=document.getElementById('sw-e');
+function setEdgeColor(hex){
+  edgeMat.color.set(hex); edgeMat.needsUpdate=true;
+  swE.style.background=hex; cpE.value=hex; hxE.value=hex.toUpperCase();
+}
+cpE.addEventListener('input',e=>setEdgeColor(e.target.value));
+hxE.addEventListener('input',e=>{let v=e.target.value.trim();if(!v.startsWith('#'))v='#'+v;if(/^#[0-9A-Fa-f]{6}$/.test(v))setEdgeColor(v);});
+hxE.addEventListener('blur',()=>{let v=hxE.value.trim();if(!v.startsWith('#'))v='#'+v;if(!/^#[0-9A-Fa-f]{6}$/.test(v))hxE.value=cpE.value.toUpperCase();});
+
+// ── EDGE THICKNESS ──
+document.getElementById('sl-d').addEventListener('input',e=>{
+  const v=+e.target.value, D=v*0.002;
+  document.getElementById('sv-d').textContent=(v*0.108).toFixed(2)+'mm';
+  fullRebuild(D);
+});
+
+// ── BACKGROUND ──
+const BG=[
+  'radial-gradient(ellipse at 50% 30%,#2e2e38,#0d0d14)',
+  'radial-gradient(ellipse at 50% 60%,#e8eaf0,#bcc0cc)',
+  'linear-gradient(135deg,#c8d4f0 0%,#e0c8f0 40%,#f0d8e8 70%,#d8e8f8 100%)',
+  'radial-gradient(ellipse at 40% 40%,#1a1a36,#050510)',
+  'radial-gradient(ellipse at 50% 30%,#ffe0a0,#c87820)',
+  'linear-gradient(160deg,#ff6010 0%,#ff9020 50%,#cc4000 100%)',
+];
+
+// ── GRADIENT PICKER ──
+let gradC1='#0044cc', gradC2='#cc2200', gradDir='h';
+
+function applyGradient(){
+  const grad={
+    h:`linear-gradient(90deg,${gradC1},${gradC2})`,
+    v:`linear-gradient(180deg,${gradC1},${gradC2})`,
+    d:`linear-gradient(135deg,${gradC1},${gradC2})`,
+    r:`radial-gradient(ellipse at 50% 40%,${gradC1},${gradC2})`,
+  }[gradDir]||`linear-gradient(90deg,${gradC1},${gradC2})`;
+  document.body.style.background=grad;
+  document.querySelectorAll('.bs').forEach(s=>s.classList.remove('on'));
+}
+
+function setGradDir(d){
+  gradDir=d;
+  ['h','v','d','r'].forEach(k=>document.getElementById('gd-'+k).classList.toggle('on',k===d));
+  applyGradient();
+}
+
+function syncGradColor(which,hex){
+  if(which===1){gradC1=hex;document.getElementById('sw-g1').style.background=hex;document.getElementById('cp-g1').value=hex;document.getElementById('hx-g1').value=hex.toUpperCase();}
+  else{gradC2=hex;document.getElementById('sw-g2').style.background=hex;document.getElementById('cp-g2').value=hex;document.getElementById('hx-g2').value=hex.toUpperCase();}
+  applyGradient();
+}
+
+// Pickers
+document.getElementById('cp-g1').addEventListener('input',e=>syncGradColor(1,e.target.value));
+document.getElementById('cp-g2').addEventListener('input',e=>syncGradColor(2,e.target.value));
+// HEX inputs
+document.getElementById('hx-g1').addEventListener('input',e=>{let v=e.target.value.trim();if(!v.startsWith('#'))v='#'+v;if(/^#[0-9A-Fa-f]{6}$/.test(v))syncGradColor(1,v);});
+document.getElementById('hx-g2').addEventListener('input',e=>{let v=e.target.value.trim();if(!v.startsWith('#'))v='#'+v;if(/^#[0-9A-Fa-f]{6}$/.test(v))syncGradColor(2,v);});
+document.getElementById('hx-g1').addEventListener('blur',()=>{if(!/^#[0-9A-Fa-f]{6}$/.test(document.getElementById('hx-g1').value))document.getElementById('hx-g1').value=gradC1.toUpperCase();});
+document.getElementById('hx-g2').addEventListener('blur',()=>{if(!/^#[0-9A-Fa-f]{6}$/.test(document.getElementById('hx-g2').value))document.getElementById('hx-g2').value=gradC2.toUpperCase();});
+
+function setBg(i){
+  document.body.style.background=BG[i];
+  document.querySelectorAll('.bs').forEach(s=>s.classList.toggle('on',s.dataset.bg==i));
+}
+setBg(0);
+
+// ── FINISH ──
+// m=metalness, r=roughness, cc=clearcoat, ccr=clearcoatRoughness, es=envEdge, ef=envFace
+const FINISH={
+  matte: {m:.0,  r:.92, cc:.0,  ccr:.6,  es:.6,  ef:.4},
+  satin: {m:.35, r:.55, cc:.18, ccr:.35, es:1.4, ef:1.0},
+  metal: {m:.95, r:.14, cc:.35, ccr:.08, es:3.5, ef:2.2},
+  glossy:{m:.10, r:.03, cc:.95, ccr:.02, es:1.8, ef:1.4},
+  chrome:{m:1.0, r:.01, cc:1.0, ccr:.01, es:4.0, ef:2.8},
+  gold:  {m:.95, r:.22, cc:.28, ccr:.14, es:3.2, ef:2.0},
+  holo:  {m:.70, r:.10, cc:.65, ccr:.04, es:2.8, ef:1.8},
+};
+function setFinish(type){
+  const p=FINISH[type]; if(!p) return;
+  edgeMat.metalness=p.m; edgeMat.roughness=p.r; edgeMat.clearcoat=p.cc;
+  edgeMat.clearcoatRoughness=p.ccr; edgeMat.envMapIntensity=p.es; edgeMat.needsUpdate=true;
+  [frontMat,backMat].forEach(m=>{
+    m.metalness=p.m; m.roughness=p.r; m.clearcoat=p.cc;
+    m.clearcoatRoughness=p.ccr; m.envMapIntensity=p.ef; m.needsUpdate=true;
+  });
+  document.querySelectorAll('.fb').forEach(b=>b.classList.toggle('on',b.dataset.f===type));
+}
+
+// ── LIGHT ──
+function setLight(type){
+  // Rebuild env map tailored to each preset
+  if(scene.environment) scene.environment.dispose();
+
+  if(type==='natural'){
+    scene.environment=buildEnvMap('nubank');
+    renderer.toneMappingExposure=1.22;
+    aLight.intensity=.18;aLight.color.set(0xfff0f8);
+    kLight.intensity=1.5;kLight.color.set(0xfff8f0);kLight.position.set(2,7,3);
+    fLight.intensity=.6;fLight.color.set(0xd0e4ff);fLight.position.set(-3,-1,3);
+    rLight.intensity=.8;rLight.color.set(0xffffff);rLight.position.set(0.5,1,-4);
+    bLight.intensity=.2;bLight.color.set(0x88aaff);bLight.position.set(-3,2,-2);
+  } else if(type==='studio'){
+    scene.environment=buildEnvMap('studio');
+    renderer.toneMappingExposure=1.30;
+    aLight.intensity=.32;aLight.color.set(0xffffff);
+    kLight.intensity=1.8;kLight.color.set(0xffffff);kLight.position.set(0,8,2);
+    fLight.intensity=1.1;fLight.color.set(0xeef4ff);fLight.position.set(0,-1,5);
+    rLight.intensity=1.3;rLight.color.set(0xeef2ff);rLight.position.set(4,2,2);
+    bLight.intensity=.5;bLight.color.set(0xaabfff);bLight.position.set(-4,2,2);
+  } else if(type==='dramatic'){
+    scene.environment=buildEnvMap('dramatic');
+    renderer.toneMappingExposure=1.0;
+    aLight.intensity=.03;aLight.color.set(0xffffff);
+    kLight.intensity=2.8;kLight.color.set(0xfff4e8);kLight.position.set(5,2,1.5);
+    fLight.intensity=.08;fLight.color.set(0xffffff);fLight.position.set(-4,0,2);
+    rLight.intensity=2.4;rLight.color.set(0xffffff);rLight.position.set(0,0,-3);
+    bLight.intensity=1.0;bLight.color.set(0x1133ff);bLight.position.set(-3,3,-2);
+  } else if(type==='soft'){
+    scene.environment=buildEnvMap('soft');
+    renderer.toneMappingExposure=1.20;
+    aLight.intensity=.85;aLight.color.set(0xfff8f4);
+    kLight.intensity=.55;kLight.color.set(0xfff4ec);kLight.position.set(1,5,5);
+    fLight.intensity=.8;fLight.color.set(0xe8eeff);fLight.position.set(-2,0,4);
+    rLight.intensity=.25;rLight.color.set(0xfff8f0);rLight.position.set(0,0,-4);
+    bLight.intensity=.06;bLight.color.set(0xffffff);bLight.position.set(0,3,-3);
+  } else if(type==='amber'){
+    scene.environment=buildEnvMap('warm');
+    renderer.toneMappingExposure=1.02;
+    aLight.intensity=.12;aLight.color.set(0xffcc88);
+    kLight.intensity=2.4;kLight.color.set(0xffaa44);kLight.position.set(3.5,4,2);
+    fLight.intensity=.3;fLight.color.set(0xff9930);fLight.position.set(-2,-.5,3);
+    rLight.intensity=.6;rLight.color.set(0xffd8aa);rLight.position.set(0,0,-3);
+    bLight.intensity=1.2;bLight.color.set(0xff6610);bLight.position.set(-2,2,-2);
+  }
+  document.querySelectorAll('.lb').forEach(b=>b.classList.toggle('on',b.dataset.l===type));
+}
+
+// ── PROCEDURAL TEXTURE SYSTEM ──
+const TX_SIZE = 512;
+const TX_REPEAT = {grain:{face:28,edge:6}, noise:{face:48,edge:8}, fabric:{face:18,edge:3}, leather:{face:10,edge:2}};
+const texCache = {};
+
+// Seeded value noise grid
+function makeNoise(seed){
+  const G=64; const g=new Float32Array(G*G);
+  let s=seed|0;
+  for(let i=0;i<G*G;i++){s=(s*1664525+1013904223)|0;g[i]=(s>>>0)/0xFFFFFFFF;}
+  return (x,y)=>{
+    const xi=((Math.floor(x)%G)+G)%G, yi=((Math.floor(y)%G)+G)%G;
+    const xf=x-Math.floor(x), yf=y-Math.floor(y);
+    const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+    const a=g[yi*G+xi], b=g[yi*G+(xi+1)%G];
+    const c=g[((yi+1)%G)*G+xi], d=g[((yi+1)%G)*G+(xi+1)%G];
+    return a*(1-u)*(1-v)+b*u*(1-v)+c*(1-u)*v+d*u*v;
+  };
+}
+
+function buildHeightCanvas(type){
+  const cv=document.createElement('canvas'); cv.width=cv.height=TX_SIZE;
+  const ctx=cv.getContext('2d');
+  const id=ctx.createImageData(TX_SIZE,TX_SIZE); const d=id.data;
+  const n1=makeNoise(12), n2=makeNoise(77), n3=makeNoise(199);
+
+  if(type==='grain'){
+    // Multi-octave metallic grain — slight anisotropy in X
+    for(let y=0;y<TX_SIZE;y++) for(let x=0;x<TX_SIZE;x++){
+      const u=x/TX_SIZE, v=y/TX_SIZE;
+      let h=n1(u*48, v*24)*0.50  // base grain (wider in x for brushed look)
+           +n2(u*96, v*48)*0.30  // fine detail
+           +n3(u*192,v*96)*0.14  // micro sparkle
+           +(Math.random()*0.06); // shot noise
+      h=Math.max(0,Math.min(1,h));
+      const val=h*255|0;
+      const i=(y*TX_SIZE+x)*4; d[i]=d[i+1]=d[i+2]=val; d[i+3]=255;
+    }
+  } else if(type==='fabric'){
+    // Woven crosshatch — raised threads alternating over/under
+    const freq=26;
+    for(let y=0;y<TX_SIZE;y++) for(let x=0;x<TX_SIZE;x++){
+      const u=x/TX_SIZE*freq, v=y/TX_SIZE*freq;
+      const tu=(Math.sin(u*Math.PI*2)*0.5+0.5);
+      const tv=(Math.sin(v*Math.PI*2)*0.5+0.5);
+      const over=(Math.floor(u)+Math.floor(v))%2===0;
+      let h=over?tu:tv;
+      h=h*h*(3-2*h); // smoothstep
+      // Add subtle micro noise
+      h=h*0.88+(n1(u*2,v*2)*0.12);
+      const val=Math.max(0,Math.min(255,h*255|0));
+      const i=(y*TX_SIZE+x)*4; d[i]=d[i+1]=d[i+2]=val; d[i+3]=255;
+    }
+  } else if(type==='noise'){
+    // Fine uniform particle noise — salt-and-pepper with ~1-2px particles
+    // Step 1: fill with pure random per-pixel
+    for(let i=0;i<TX_SIZE*TX_SIZE;i++){
+      const v=Math.random()*255|0;
+      d[i*4]=d[i*4+1]=d[i*4+2]=v; d[i*4+3]=255;
+    }
+    ctx.putImageData(id,0,0);
+    // Step 2: blur slightly to give particles ~1-2px size and softness
+    const cv2=document.createElement('canvas'); cv2.width=cv2.height=TX_SIZE;
+    const ctx2=cv2.getContext('2d');
+    ctx2.filter='blur(0.85px)';
+    ctx2.drawImage(cv,0,0);
+    ctx2.filter='none';
+    // Step 3: add slight large-scale variation so it's not perfectly uniform
+    const n4=makeNoise(333);
+    const blurred=ctx2.getImageData(0,0,TX_SIZE,TX_SIZE).data;
+    for(let y=0;y<TX_SIZE;y++) for(let x=0;x<TX_SIZE;x++){
+      const macro=n4(x/TX_SIZE*4,y/TX_SIZE*4)*0.14+0.86; // 0.86-1.00 variation
+      const i=(y*TX_SIZE+x)*4;
+      const v=Math.min(255,blurred[i]*macro|0);
+      d[i]=d[i+1]=d[i+2]=v; d[i+3]=255;
+    }
+  } else if(type==='leather'){
+    // Organic bumps via multi-octave noise with power curve
+    for(let y=0;y<TX_SIZE;y++) for(let x=0;x<TX_SIZE;x++){
+      const u=x/TX_SIZE, v=y/TX_SIZE;
+      const cell=n1(u*7, v*7);   // large cells
+      const med =n2(u*18,v*18);  // medium wrinkles
+      const fine=n3(u*40,v*40);  // fine surface
+      // Create raised bumps at cell peaks, dark grooves at valleys
+      const bump=Math.sin(cell*Math.PI);
+      let h=bump*0.65+med*0.22+fine*0.13;
+      h=Math.max(0,Math.min(1,h));
+      const val=h*255|0;
+      const i=(y*TX_SIZE+x)*4; d[i]=d[i+1]=d[i+2]=val; d[i+3]=255;
+    }
+  }
+  ctx.putImageData(id,0,0); return cv;
+}
+
+// Sobel height-to-normal conversion
+function hToNormalTex(hCanvas, repeatFace, repeatEdge){
+  const size=TX_SIZE;
+  const src=hCanvas.getContext('2d').getImageData(0,0,size,size).data;
+  const dst=document.createElement('canvas'); dst.width=dst.height=size;
+  const dctx=dst.getContext('2d');
+  const out=dctx.createImageData(size,size); const od=out.data;
+  const gh=(x,y)=>{
+    x=((x%size)+size)%size; y=((y%size)+size)%size;
+    return src[(y*size+x)*4]/255;
+  };
+  const str=4.5;
+  for(let y=0;y<size;y++) for(let x=0;x<size;x++){
+    const tl=gh(x-1,y-1),t=gh(x,y-1),tr=gh(x+1,y-1);
+    const l=gh(x-1,y), r=gh(x+1,y);
+    const bl=gh(x-1,y+1),b=gh(x,y+1),br=gh(x+1,y+1);
+    let nx=(-(tl+2*l+bl)+(tr+2*r+br))*str;
+    let ny=(-(tl+2*t+tr)+(bl+2*b+br))*str;
+    let nz=1.0;
+    const len=Math.sqrt(nx*nx+ny*ny+nz*nz);
+    nx/=len; ny/=len; nz/=len;
+    const i=(y*size+x)*4;
+    od[i+0]=(nx*.5+.5)*255|0; od[i+1]=(ny*.5+.5)*255|0;
+    od[i+2]=(nz*.5+.5)*255|0; od[i+3]=255;
+  }
+  dctx.putImageData(out,0,0);
+  // face texture
+  const tFace=new THREE.CanvasTexture(dst);
+  tFace.encoding=THREE.LinearEncoding;
+  tFace.wrapS=tFace.wrapT=THREE.RepeatWrapping;
+  tFace.repeat.set(repeatFace,repeatFace);
+  tFace.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  // edge texture (different repeat)
+  const tEdge=new THREE.CanvasTexture(dst);
+  tEdge.encoding=THREE.LinearEncoding;
+  tEdge.wrapS=tEdge.wrapT=THREE.RepeatWrapping;
+  tEdge.repeat.set(repeatEdge,repeatEdge);
+  tEdge.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  return {face:tFace,edge:tEdge};
+}
+
+function getTexPair(type){
+  if(!texCache[type]){
+    const hc=buildHeightCanvas(type);
+    const rp=TX_REPEAT[type];
+    texCache[type]=hToNormalTex(hc,rp.face,rp.edge);
+  }
+  return texCache[type];
+}
+
+let curTexType='none', curTexIntensity=0.6;
+
+function setTexture(type){
+  curTexType=type;
+  _applyNormalMaps();
+  document.querySelectorAll('.txb').forEach(b=>b.classList.toggle('on',b.dataset.tx===type));
+}
+
+// Called from number input — direct 0.000 to 3.000 precision
+function syncTexSlider(val){
+  val=Math.max(0,Math.min(3,parseFloat(val)||0));
+  curTexIntensity=val;
+  _applyNormalMaps();
+}
+
+function _applyNormalMaps(){
+  if(curTexType==='none'){
+    [frontMat,backMat,edgeMat].forEach(m=>{m.normalMap=null;m.normalScale.set(0,0);m.needsUpdate=true;});
+    return;
+  }
+  const pair=getTexPair(curTexType);
+  const s=curTexIntensity; // direct 0-3 scale — user has full control
+  [frontMat,backMat].forEach(m=>{m.normalMap=pair.face;m.normalScale.set(s,s);m.needsUpdate=true;});
+  edgeMat.normalMap=pair.edge; edgeMat.normalScale.set(s,s); edgeMat.needsUpdate=true;
+}
+
+// ── MULTI CONTROLS ──
+function changeCount(delta){
+  MP.count=Math.max(1,Math.min(80,MP.count+delta));
+  document.getElementById('mc-val').textContent=MP.count;
+  rebuildInstances();
+}
+function setMultiMode(m){
+  MP.mode=m;
+  document.getElementById('mb-line').classList.toggle('on',m==='line');
+  document.getElementById('mb-ring').classList.toggle('on',m==='ring');
+  rebuildInstances();
+}
+const MS_FMT={xOff:v=>v.toFixed(2).replace('.',','),yOff:v=>v.toFixed(2).replace('.',','),
+  zOff:v=>v.toFixed(2).replace('.',','),rotX:v=>Math.round(v),rotY:v=>Math.round(v),
+  rotZ:v=>Math.round(v),zDepth:v=>v.toFixed(2).replace('.',',')};
+const MS_ID={xOff:'x',yOff:'y',zOff:'z',rotX:'rx',rotY:'ry',rotZ:'rz',zDepth:'zd'};
+function onMultiSlider(key,val){
+  MP[key]=val;
+  document.getElementById('mv-'+MS_ID[key]).textContent=MS_FMT[key](val);
+  rebuildInstances();
+}
+
+// ── ORIENTATION ──
+function setOrientation(o){
+  if(o==='h'){CUR_W=1.586;CUR_H=1.0;} else {CUR_W=1.0;CUR_H=1.586;}
+  curShape=roundedRect(CUR_W,CUR_H,0.068);
+
+  // 1. Rebuild card geometries (edge + face) for new dimensions
+  rebuildSharedGeos();
+
+  // 2. Rebuild chip geometry (keeps scaleX/Y, adapts corner radius)
+  buildChipGeos();
+
+  // 3. Rebuild face textures for new card aspect ratio
+  applyTex('front');
+  applyTex('back');
+
+  // 4. Rebuild chip texture if image is loaded
+  if(chipImg){
+    const tex=buildChipTex(chipImg);
+    if(chipFaceMat.map) chipFaceMat.map.dispose();
+    chipFaceMat.map=tex; chipFaceMat.needsUpdate=true;
+  }
+
+  // 5. Single instance rebuild with everything ready
+  rebuildInstances();
+
+  // orientation buttons synced via setViewOrientation if called
+}
+
+// ── INTERACTION ──
+let mode='orbit', dragging=false, prevX=0, prevY=0;
+let tY=-0.28, tX=0.1, rY=-0.28, rX=0.1, interacted=false, tFOV=30;
+
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  if(appMode==='edit') return;
+  tFOV=Math.max(10,Math.min(60,tFOV+e.deltaY*.04));
+},{passive:false});
+function pDown(x,y){
+  if(appMode==='edit') return; // no drag in edit mode
+  dragging=true;prevX=x;prevY=y;
+  if(!interacted){interacted=true;document.getElementById('hint').classList.add('hide');}
+}
+function pMove(x,y){if(!dragging)return;tY+=(x-prevX)*.0085;tX+=(y-prevY)*.0085;tX=Math.max(-1.4,Math.min(1.4,tX));prevX=x;prevY=y;}
+canvas.addEventListener('mousedown',e=>pDown(e.clientX,e.clientY));
+canvas.addEventListener('mousemove',e=>pMove(e.clientX,e.clientY));
+window.addEventListener('mouseup',()=>{dragging=false;});
+canvas.addEventListener('touchstart',e=>{e.preventDefault();pDown(e.touches[0].clientX,e.touches[0].clientY);},{passive:false});
+canvas.addEventListener('touchmove', e=>{e.preventDefault();pMove(e.touches[0].clientX,e.touches[0].clientY);},{passive:false});
+canvas.addEventListener('touchend',()=>{dragging=false;});
+
+// ── FLIP ──
+let flipOff=0, flipTgt=0;
+function flipCard(){flipTgt+=Math.PI;}
+
+function setMode(m){
+  mode=m;
+  document.getElementById('bb-orbit').classList.toggle('on',m==='orbit');
+  document.getElementById('bb-auto').classList.toggle('on', m==='auto');
+}
+
+// ── ANIMATE ──
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=clock.getDelta(), t=clock.getElapsedTime();
+  if(mode==='auto'&&!dragging) tY+=dt*.55;
+  flipOff+=(flipTgt-flipOff)*.08;
+  rY+=(tY-rY)*.1; rX+=(tX-rX)*.1;
+  curViewRoll+=(tViewRoll-curViewRoll)*.1; // smooth H/V rotation
+  pivotGroup.rotation.y=rY+flipOff;
+  pivotGroup.rotation.x=rX;
+  pivotGroup.rotation.z=curViewRoll;
+  pivotGroup.position.y=Math.sin(t*.6)*.04;
+  camera.fov+=(tFOV-camera.fov)*.1;
+  camera.updateProjectionMatrix();
+  renderer.render(scene,camera);
+}
+animate();
+
+// ── EXPORT ──
+function exportPNG(scale){
+  const W=innerWidth*scale,H=innerHeight*scale;
+  renderer.setSize(W,H,false); camera.aspect=W/H; camera.updateProjectionMatrix();
+  renderer.render(scene,camera);
+  const url=canvas.toDataURL('image/png');
+  const a=document.createElement('a'); a.href=url; a.download='card-studio'+(scale>1?'-4k':'')+'.png'; a.click();
+  renderer.setSize(innerWidth,innerHeight,false); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+}
+
+window.addEventListener('resize',()=>{
+  renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+});
+
+// ── CHIP EMV ──
+// (CHIP_W, CHIP_H, CHIP_D, CHIP_R, chipState, chipVisible, chipImg,
+//  sharedChipBodyGeo, sharedChipFaceGeo declared above fullRebuild)
+
+const chipFaceMat=new THREE.MeshPhysicalMaterial({
+  color:0xffffff, metalness:.55, roughness:.35,
+  clearcoat:.15, clearcoatRoughness:.2,
+  envMapIntensity:1.2, side:THREE.FrontSide,
+  transparent:true, alphaTest:0.02
+});
+
+function buildChipGeos(){
+  if(sharedChipBodyGeo) sharedChipBodyGeo.dispose();
+  if(sharedChipFaceGeo) sharedChipFaceGeo.dispose();
+  const w=CHIP_W*chipState.scaleX;
+  const h=CHIP_H*chipState.scaleY;
+  const r=Math.min(CHIP_R, w*0.35, h*0.35); // radius adapts to avoid over-rounding
+  const cs=roundedRect(w,h,r);
+  sharedChipBodyGeo=null;
+  sharedChipFaceGeo=new THREE.ShapeGeometry(cs,16);
+  const p=sharedChipFaceGeo.attributes.position,uv=sharedChipFaceGeo.attributes.uv;
+  for(let i=0;i<p.count;i++) uv.setXY(i,(p.getX(i)+w/2)/w,(p.getY(i)+h/2)/h);
+  uv.needsUpdate=true;
+}
+
+function setChipPos(axis,val){
+  if(chipState.locked) return;
+  chipState[axis]=parseFloat(val)||0;
+  rebuildInstances();
+}
+
+function setChipRot(deg){
+  chipState.rotation=deg;
+  document.querySelectorAll('[data-cr]').forEach(b=>b.classList.toggle('on',+b.dataset.cr===deg));
+  // Rebuild texture with new rotation
+  if(chipImg){
+    const tex=buildChipTex(chipImg);
+    if(chipFaceMat.map) chipFaceMat.map.dispose();
+    chipFaceMat.map=tex; chipFaceMat.needsUpdate=true;
+  }
+}
+
+function setChipScaleUniform(pct){
+  if(chipState.locked) return;
+  const s=pct/100;
+  chipState.scaleX=s; chipState.scaleY=s;
+  document.getElementById('chip-sc-val').textContent=pct+'%';
+  buildChipGeos();
+  if(chipImg){
+    const tex=buildChipTex(chipImg);
+    if(chipFaceMat.map) chipFaceMat.map.dispose();
+    chipFaceMat.map=tex; chipFaceMat.needsUpdate=true;
+  }
+  rebuildInstances();
+}
+
+function setChipScale(axis,val){
+  if(chipState.locked) return;
+  const key=axis==='x'?'scaleX':'scaleY';
+  chipState[key]=Math.max(0.05,Math.min(5.0,parseFloat(val)||1));
+  buildChipGeos();
+  if(chipImg){
+    const tex=buildChipTex(chipImg);
+    if(chipFaceMat.map) chipFaceMat.map.dispose();
+    chipFaceMat.map=tex; chipFaceMat.needsUpdate=true;
+  }
+  rebuildInstances();
+}
+
+function lockChip(){
+  chipState.locked=!chipState.locked;
+  const btn=document.getElementById('chip-lock');
+  const inputs=['chip-x','chip-y','chip-sc'];
+  inputs.forEach(id=>{document.getElementById(id).disabled=chipState.locked;});
+  if(chipState.locked){
+    btn.innerHTML='&#128274; Fixado';
+    btn.classList.add('locked');
+  } else {
+    btn.innerHTML='&#128275; Fixar posi&#231;&#227;o';
+    btn.classList.remove('locked');
+  }
+}
+
+function toggleChip(){
+  chipVisible=!chipVisible;
+  const btn=document.getElementById('chip-tog');
+  btn.textContent=chipVisible?'Ligado':'Desligado';
+  btn.classList.toggle('on',chipVisible);
+  rebuildInstances();
+}
+
+function clearChip(){
+  chipImg=null;
+  if(chipFaceMat.map){chipFaceMat.map.dispose();chipFaceMat.map=null;}
+  chipFaceMat.needsUpdate=true;
+  chipState.rotation=0;
+  document.querySelectorAll('[data-cr]').forEach(b=>b.classList.toggle('on',+b.dataset.cr===0));
+  document.getElementById('tw-chip').classList.remove('show');
+  document.getElementById('btn-chip').className='upl';
+  document.getElementById('btn-chip').innerHTML='&#8593;&#160;Carregar chip (PNG)';
+}
+
+document.getElementById('fi-chip').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const url=URL.createObjectURL(f);
+  const img=new Image();
+  img.onload=()=>{
+    chipImg=img;
+    const tex=buildChipTex(img);
+    if(chipFaceMat.map) chipFaceMat.map.dispose();
+    chipFaceMat.map=tex; chipFaceMat.needsUpdate=true;
+    const btn=document.getElementById('btn-chip');
+    btn.className='upl done';
+    btn.innerHTML='&#10003;&#160;'+(f.name.length>15?f.name.substring(0,13)+'...':f.name);
+    document.getElementById('th-chip').src=url;
+    document.getElementById('tw-chip').classList.add('show');
+  };
+  img.src=url; e.target.value='';
+});
+
+// Simple chip texture builder — draws image preserving alpha exactly as-is
+function buildChipTex(img){
+  if(!img) return null;
+  // Canvas must match chip geometry aspect ratio so UV maps 1:1 without distortion
+  const chipAspect=(CHIP_W*chipState.scaleX)/(CHIP_H*chipState.scaleY);
+  const TW=1024, TH=Math.max(1,Math.round(TW/chipAspect));
+  const cv=document.createElement('canvas'); cv.width=TW; cv.height=TH;
+  const ctx=cv.getContext('2d');
+  ctx.clearRect(0,0,TW,TH);
+
+  const ang=chipState.rotation*Math.PI/180;
+  const ortho=(chipState.rotation===90||chipState.rotation===270);
+  // Effective image dimensions after rotation
+  const eW=ortho?img.naturalHeight:img.naturalWidth;
+  const eH=ortho?img.naturalWidth :img.naturalHeight;
+  // Scale to contain (no crop, no distortion)
+  const sc=Math.min(TW/eW, TH/eH);
+
+  ctx.save();
+  ctx.translate(TW/2, TH/2);
+  ctx.rotate(ang);
+  ctx.drawImage(img, -img.naturalWidth*sc/2, -img.naturalHeight*sc/2,
+                      img.naturalWidth*sc, img.naturalHeight*sc);
+  ctx.restore();
+
+  const tex=new THREE.CanvasTexture(cv);
+  tex.encoding=THREE.sRGBEncoding;
+  tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+
+// ── INIT ──
+buildChipGeos();
+setFinish('metal'); setLight('natural');
+setOrientation('v'); // start vertical
+</script>
+</body>
+</html>
